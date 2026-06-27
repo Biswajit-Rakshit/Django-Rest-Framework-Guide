@@ -1,0 +1,1520 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Django REST Framework (DRF) Master Guide & Interactive Playground</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['-apple-system', 'BlinkMacSystemFont', 'SF Pro Display', 'Inter', 'sans-serif'],
+                        mono: ['SF Mono', 'Fira Code', 'monospace'],
+                    },
+                    colors: {
+                        iosBlue: '#007AFF',
+                        iosGreen: '#34C759',
+                        iosRed: '#FF3B30',
+                        iosPurple: '#AF52DE',
+                        zinc: {
+                            950: '#09090b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Head-blocking script to prevent theme flashing and enforce light default -->
+    <script>
+        (function() {
+            const storedTheme = localStorage.getItem('theme');
+            if (storedTheme === 'dark') {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+                localStorage.setItem('theme', 'light');
+            }
+        })();
+    </script>
+
+    <!-- React and Babel CDNs -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Fira+Code:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* Squircles radii custom tokens */
+        .squircle-lg { border-radius: 2.2rem; }
+        .squircle-md { border-radius: 1.4rem; }
+        .squircle-sm { border-radius: 0.8rem; }
+
+        /* Smooth responsive view scaling switches */
+        .view-transition {
+            transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* Fluid glass layers */
+        .glass-ios {
+            background: rgba(255, 255, 255, 0.65);
+            backdrop-filter: blur(20px) saturate(190%);
+            -webkit-backdrop-filter: blur(20px) saturate(190%);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.02);
+            transition: background 0.3s, border 0.3s, box-shadow 0.3s;
+        }
+        .dark .glass-ios {
+            background: rgba(28, 28, 30, 0.7);
+            backdrop-filter: blur(20px) saturate(190%);
+            -webkit-backdrop-filter: blur(20px) saturate(190%);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Animated Pointer-events-none rotating blobs */
+        .liquid-blob-1 {
+            position: fixed;
+            width: 45vw;
+            height: 45vw;
+            top: -10%;
+            left: -10%;
+            background: radial-gradient(circle, rgba(0, 122, 255, 0.12) 0%, rgba(0, 122, 255, 0) 70%);
+            border-radius: 50%;
+            z-index: -1;
+            animation: rotate-pulse 25s infinite alternate ease-in-out;
+            pointer-events: none;
+        }
+        .liquid-blob-2 {
+            position: fixed;
+            width: 50vw;
+            height: 50vw;
+            bottom: -15%;
+            right: -10%;
+            background: radial-gradient(circle, rgba(52, 199, 89, 0.1) 0%, rgba(52, 199, 89, 0) 70%);
+            border-radius: 50%;
+            z-index: -1;
+            animation: rotate-pulse-reverse 30s infinite alternate ease-in-out;
+            pointer-events: none;
+        }
+        .liquid-blob-3 {
+            position: fixed;
+            width: 40vw;
+            height: 40vw;
+            top: 35%;
+            left: 45%;
+            background: radial-gradient(circle, rgba(175, 82, 222, 0.1) 0%, rgba(175, 82, 222, 0) 70%);
+            border-radius: 50%;
+            z-index: -1;
+            animation: rotate-pulse-mid 20s infinite alternate ease-in-out;
+            pointer-events: none;
+        }
+        @keyframes rotate-pulse {
+            0% { transform: translate(0, 0) scale(1) rotate(0deg); }
+            100% { transform: translate(8%, 12%) scale(1.15) rotate(360deg); }
+        }
+        @keyframes rotate-pulse-reverse {
+            0% { transform: translate(0, 0) scale(1.1) rotate(0deg); }
+            100% { transform: translate(-10%, -6%) scale(0.85) rotate(-360deg); }
+        }
+        @keyframes rotate-pulse-mid {
+            0% { transform: translate(-50%, -50%) scale(0.9); }
+            100% { transform: translate(-40%, -40%) scale(1.1); }
+        }
+
+        /* Custom scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(0, 0, 0, 0.1);
+            border-radius: 10px;
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.15);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-zinc-900 dark:bg-zinc-950 dark:text-slate-100 font-sans antialiased transition-colors duration-300 overflow-hidden h-screen flex flex-col select-none">
+    
+    <!-- Rotating Liquid Backdrop Blobs -->
+    <div class="liquid-blob-1"></div>
+    <div class="liquid-blob-2"></div>
+    <div class="liquid-blob-3"></div>
+
+    <div id="root" class="h-full flex flex-col"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo, useRef } = React;
+
+        const Icons = {
+            Book: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.796 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>,
+            Code: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" /></svg>,
+            Terminal: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>,
+            Shield: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>,
+            Sliders: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" /></svg>,
+            List: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h7" /></svg>,
+            Search: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>,
+            Play: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" /></svg>,
+            Quiz: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>,
+            Copy: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" /></svg>,
+            Check: () => <svg className="w-4 h-4 text-iosGreen" fill="none" stroke="currentColor" strokeWidth="2.5" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>,
+            Info: () => <svg className="w-4 h-4 text-iosBlue" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>,
+            ChevronDown: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>,
+            Zap: () => <svg className="w-4 h-4 text-amber-500" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>,
+            Moon: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>,
+            Sun: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m0-12.728l.707.707m12.728 12.728l.707.707M12 8a4 4 0 100 8 4 4 0 000-8z" /></svg>,
+            Refresh: () => <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 8H17" /></svg>,
+            Menu: () => <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth="2.2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>,
+        };
+
+        function App() {
+            const [darkMode, setDarkMode] = useState(() => {
+                const stored = localStorage.getItem('theme');
+                return stored ? stored === 'dark' : false;
+            });
+            const [activeTab, setActiveTab] = useState('overview');
+            const [animTab, setAnimTab] = useState('overview');
+            const [scaleClass, setScaleClass] = useState('scale-100 opacity-100');
+            const [copiedId, setCopiedId] = useState(null);
+            const [searchQuery, setSearchQuery] = useState('');
+            const [systemTime, setSystemTime] = useState('9:41 AM');
+            const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
+
+            // Time state sync: Sun Jun 28 03:29 AM format (as shown in image_a9c9e5.jpg)
+            useEffect(() => {
+                const updateTime = () => {
+                    const now = new Date();
+                    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+                    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+                    
+                    const dayOfWeek = days[now.getDay()];
+                    const month = months[now.getMonth()];
+                    const day = String(now.getDate()).padStart(2, '0');
+                    
+                    let hours = now.getHours();
+                    const minutes = String(now.getMinutes()).padStart(2, '0');
+                    const ampm = hours >= 12 ? 'PM' : 'AM';
+                    hours = hours % 12;
+                    hours = hours ? hours : 12; // conversion of 0 to 12
+                    const hourStr = String(hours).padStart(2, '0');
+                    
+                    setSystemTime(`${dayOfWeek} ${month} ${day} ${hourStr}:${minutes} ${ampm}`);
+                };
+                updateTime();
+                const timer = setInterval(updateTime, 1000);
+                return () => clearInterval(timer);
+            }, []);
+
+            // Theme sync
+            useEffect(() => {
+                if (darkMode) {
+                    document.documentElement.classList.add('dark');
+                    localStorage.setItem('theme', 'dark');
+                } else {
+                    document.documentElement.classList.remove('dark');
+                    localStorage.setItem('theme', 'light');
+                }
+            }, [darkMode]);
+
+            // SPA transition scaler
+            const switchView = (id) => {
+                if (id === animTab) return;
+                setIsBottomSheetOpen(false);
+                setScaleClass('scale-95 opacity-0');
+                setTimeout(() => {
+                    setAnimTab(id);
+                    setActiveTab(id);
+                    setScaleClass('scale-100 opacity-100');
+                }, 150);
+            };
+
+            const copyToClipboard = (text, id) => {
+                const el = document.createElement('textarea');
+                el.value = text;
+                document.body.appendChild(el);
+                el.select();
+                document.execCommand('copy');
+                document.body.removeChild(el);
+                setCopiedId(id);
+                setTimeout(() => setCopiedId(null), 2000);
+            };
+
+            const menuItems = [
+                { id: 'overview', title: 'DRF Core Architecture', icon: Icons.Book, category: 'Core Concepts' },
+                { id: 'serializers', title: 'Serializers Deep-Dive', icon: Icons.Code, category: 'Core Concepts' },
+                { id: 'views', title: 'Views & Viewsets Matrix', icon: Icons.Terminal, category: 'Request Handling' },
+                { id: 'validation', title: 'Validation Engine', icon: Icons.Sliders, category: 'Request Handling' },
+                { id: 'auth_permissions', title: 'Auth & Permissions', icon: Icons.Shield, category: 'Security' },
+                { id: 'throttling', title: 'Rate Limiting', icon: Icons.Sliders, category: 'Security' },
+                { id: 'filtering_pagination', title: 'Filters & Pagination', icon: Icons.List, category: 'Data Controls' },
+                { id: 'testing', title: 'APITestCase Framework', icon: Icons.Code, category: 'Data Controls' },
+                { id: 'architect', title: 'Django Code Architect ⚡', icon: Icons.Zap, category: 'Interactive Tools' },
+                { id: 'sandbox', title: 'Browsable API Sandbox 🎯', icon: Icons.Play, category: 'Interactive Tools' },
+                { id: 'quiz', title: 'Knowledge Challenge Quiz', icon: Icons.Quiz, category: 'Interactive Tools' }
+            ];
+
+            const filteredMenuItems = useMemo(() => {
+                if (!searchQuery) return menuItems;
+                return menuItems.filter(item => 
+                    item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                    item.category.toLowerCase().includes(searchQuery.toLowerCase())
+                );
+            }, [searchQuery]);
+
+            return (
+                <div className="h-screen w-screen flex flex-col overflow-hidden select-text">
+                    
+                    {/* FIXED SLEEK 4rem TRANSLUCENT TOP HEADER */}
+                    <header className="fixed top-0 left-0 right-0 h-16 bg-white/70 dark:bg-zinc-950/70 border-b border-zinc-200/50 dark:border-zinc-800/40 backdrop-blur-xl z-40 flex items-center justify-between px-6">
+                        {/* Dynamic Live Date & Time matching portfolio layout */}
+                        <div className="flex items-center space-x-2 text-xs font-bold tracking-tight text-zinc-600 dark:text-zinc-400 font-mono">
+                            <span>{systemTime}</span>
+                        </div>
+
+                        {/* Top Right Controls: Searchbar & Dark/Light Toggle */}
+                        <div className="flex items-center space-x-3">
+                            <div className="relative hidden md:block">
+                                <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-zinc-400">
+                                    <Icons.Search />
+                                </span>
+                                <input 
+                                    type="text" 
+                                    placeholder="Search guide & tools..."
+                                    value={searchQuery}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    className="w-64 pl-9 pr-4 py-1.5 border border-zinc-200 dark:border-zinc-800 bg-white/70 dark:bg-zinc-900/60 rounded-full text-xs focus:outline-none focus:ring-1 focus:ring-iosBlue dark:text-slate-100 placeholder-zinc-400 transition-all"
+                                />
+                            </div>
+
+                            {/* Apple Display Mode Cycle Switcher */}
+                            <button 
+                                onClick={() => setDarkMode(!darkMode)}
+                                className="p-2 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200/50 dark:border-zinc-800/40 squircle-sm hover:scale-105 active:scale-95 transition text-zinc-700 dark:text-slate-300"
+                                title="Toggle System Appearance"
+                            >
+                                {darkMode ? <Icons.Sun /> : <Icons.Moon />}
+                            </button>
+
+                            {/* Mobile drawer trigger */}
+                            <button
+                                onClick={() => setIsBottomSheetOpen(true)}
+                                className="lg:hidden p-2 bg-iosBlue/10 text-iosBlue rounded-lg hover:bg-iosBlue/20 transition"
+                            >
+                                <Icons.Menu />
+                            </button>
+                        </div>
+                    </header>
+
+                    {/* TWO-COLUMN WORKSPACE */}
+                    <div className="flex-1 flex pt-16 overflow-hidden h-full">
+                        
+                        {/* DESKTOP/TABLET SIDEBAR (translucent vertical nav with profile card) */}
+                        <aside className="hidden lg:flex w-72 h-full shrink-0 flex-col border-r border-zinc-200/50 dark:border-zinc-900/40 bg-white/30 dark:bg-zinc-950/20 backdrop-blur-md p-6 space-y-6 overflow-y-auto">
+                            
+                            {/* Profile Widget matching image_a9c9e5.jpg with dynamic links */}
+                            <div className="glass-ios p-4 squircle-md flex items-center space-x-3 shadow-sm select-none border border-zinc-200/50 dark:border-zinc-800/45">
+                                <div className="relative shrink-0">
+                                    <a href="https://biswajit-rakshit.github.io/Portfolio/" target="_blank" rel="noopener noreferrer">
+                                        <img 
+                                            src="images/ProfilePhoto.jpg" 
+                                            alt="Biswajit Rakshit" 
+                                            className="w-10 h-10 p-0.5 rounded-full object-cover border border-iosBlue/40 hover:opacity-90 transition"
+                                            onError={(e)=>{e.target.src="https://placehold.co/150/007AFF/FFFFFF?text=BR"}}
+                                        />
+                                    </a>
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                    <a 
+                                        href="https://biswajit-rakshit.github.io/Portfolio/" 
+                                        target="_blank" 
+                                        rel="noopener noreferrer" 
+                                        className="text-xs font-bold text-zinc-800 dark:text-white truncate hover:text-iosBlue transition block"
+                                    >
+                                        Biswajit Rakshit
+                                    </a>
+                                    <p className="text-[10px] text-zinc-400 uppercase tracking-widest font-semibold truncate">Backend Engineer</p>
+                                </div>
+                            </div>
+
+                            {/* Navigation options */}
+                            <nav className="flex-1 space-y-5">
+                                {['Core Concepts', 'Request Handling', 'Security', 'Data Controls', 'Interactive Tools'].map(category => {
+                                    const categoryItems = filteredMenuItems.filter(item => item.category === category);
+                                    if (categoryItems.length === 0) return null;
+                                    return (
+                                        <div key={category} className="space-y-1.5">
+                                            <h3 className="px-3 text-[10px] font-extrabold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider">
+                                                {category}
+                                            </h3>
+                                            <div className="space-y-1">
+                                                {categoryItems.map(item => {
+                                                    const Icon = item.icon;
+                                                    const isActive = activeTab === item.id;
+                                                    return (
+                                                        <button
+                                                            key={item.id}
+                                                            onClick={() => switchView(item.id)}
+                                                            className={`w-full flex items-center space-x-3 px-3.5 py-2.5 squircle-sm text-xs font-bold tracking-tight transition ${
+                                                                isActive 
+                                                                    ? 'bg-iosBlue text-white shadow-md shadow-iosBlue/20' 
+                                                                    : 'text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/50 dark:hover:bg-zinc-900/50 hover:text-zinc-900 dark:hover:text-white'
+                                                            }`}
+                                                        >
+                                                            <Icon />
+                                                            <span>{item.title}</span>
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </nav>
+
+                            {/* Sidebar Footer mimicking image_a9c9e5.jpg bottom alignment */}
+                            <div className="pt-4 border-t border-zinc-200/40 dark:border-zinc-800/40 text-center select-none shrink-0">
+                                <span className="text-[10px] font-mono tracking-widest text-zinc-400 dark:text-zinc-600 font-bold block uppercase">v1.0</span>
+                            </div>
+                        </aside>
+
+                        {/* CENTRAL SCROLLABLE VIEWPORT */}
+                        <main className="flex-1 overflow-y-auto px-4 md:px-8 pt-8 pb-16 h-full">
+                            <div className={`view-transition ${scaleClass} max-w-4xl mx-auto`}>
+                                
+                                {/* Dynamic Content View Headline rendering active topic name */}
+                                <div className="mb-8 select-none">
+                                    <div className="flex items-center space-x-2 mb-1.5">
+                                        <span className="bg-iosBlue/10 text-iosBlue text-[9px] font-black tracking-widest px-2.5 py-0.5 squircle-sm uppercase">
+                                            {menuItems.find(i => i.id === activeTab)?.category}
+                                        </span>
+                                        <span className="w-1 h-1 bg-zinc-300 dark:bg-zinc-700 rounded-full"></span>
+                                        <span className="text-[10px] text-zinc-400 dark:text-zinc-500 font-bold font-mono">DRF MASTER REFERENCE</span>
+                                    </div>
+                                    <h1 className="text-2xl md:text-3.5xl font-extrabold tracking-tight text-zinc-900 dark:text-white leading-none">
+                                        {menuItems.find(i => i.id === activeTab)?.title}
+                                    </h1>
+                                    <p className="text-xs text-zinc-400 dark:text-zinc-500 mt-2">
+                                        Comprehensive reference guide compiled directly from standard Django REST Framework specifications.
+                                    </p>
+                                </div>
+
+                                {/* Active SPA View render block */}
+                                <div className="min-h-[60vh]">
+                                    {activeTab === 'overview' && <OverviewTab copy={copyToClipboard} copiedId={copiedId} />}
+                                    {activeTab === 'serializers' && <SerializersTab copy={copyToClipboard} copiedId={copiedId} />}
+                                    {activeTab === 'views' && <ViewsTab copy={copyToClipboard} copiedId={copiedId} />}
+                                    {activeTab === 'validation' && <ValidationTab copy={copyToClipboard} copiedId={copiedId} />}
+                                    {activeTab === 'auth_permissions' && <AuthPermissionsTab copy={copyToClipboard} copiedId={copiedId} />}
+                                    {activeTab === 'throttling' && <ThrottlingTab copy={copyToClipboard} copiedId={copiedId} />}
+                                    {activeTab === 'filtering_pagination' && <FilteringPaginationTab copy={copyToClipboard} copiedId={copiedId} />}
+                                    {activeTab === 'testing' && <TestingTab copy={copyToClipboard} copiedId={copiedId} />}
+                                    {activeTab === 'architect' && <ArchitectTab copy={copyToClipboard} copiedId={copiedId} />}
+                                    {activeTab === 'sandbox' && <SandboxTab />}
+                                    {activeTab === 'quiz' && <QuizTab />}
+                                </div>
+
+                                {/* Dynamic Tab Footer with requested portfolio copyright details */}
+                                <footer className="mt-16 pt-6 border-t border-zinc-200/50 dark:border-zinc-800/40 text-center select-none">
+                                    <p className="text-[11px] font-semibold text-zinc-400 dark:text-zinc-500">
+                                        © {new Date().getFullYear()} <span className="text-zinc-700 dark:text-zinc-300">Biswajit Rakshit</span>. All rights reserved. • Handcrafted by <span className="text-iosBlue hover:underline cursor-help">Gemini</span>
+                                    </p>
+                                </footer>
+
+                            </div>
+                        </main>
+                    </div>
+
+                    {/* MOBILE iOS BOTTOM TAB BAR */}
+                    <nav className="lg:hidden fixed bottom-0 left-0 right-0 h-16 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-xl border-t border-zinc-200/50 dark:border-zinc-800/40 px-6 py-2 flex justify-between items-center z-40">
+                        {[
+                            { id: 'overview', label: 'Home', icon: Icons.Book },
+                            { id: 'serializers', label: 'Code', icon: Icons.Code },
+                            { id: 'architect', label: 'Architect', icon: Icons.Zap },
+                            { id: 'sandbox', label: 'Sandbox', icon: Icons.Play },
+                            { id: 'more', label: 'More', icon: Icons.List, onClick: () => setIsBottomSheetOpen(true) }
+                        ].map(tab => {
+                            const Icon = tab.icon;
+                            const isActive = activeTab === tab.id;
+                            return (
+                                <button
+                                    key={tab.id}
+                                    onClick={tab.onClick ? tab.onClick : () => switchView(tab.id)}
+                                    className={`flex flex-col items-center justify-center space-y-1 text-[10px] font-bold ${
+                                        isActive ? 'text-iosBlue scale-105' : 'text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200'
+                                    } transition-all duration-150`}
+                                >
+                                    <Icon />
+                                    <span>{tab.label}</span>
+                                </button>
+                            );
+                        })}
+                    </nav>
+
+                    {/* SLIDING MOBILE SHEET DRAWER */}
+                    {isBottomSheetOpen && (
+                        <div className="fixed inset-0 bg-black/40 z-50 transition-opacity duration-300 lg:hidden flex items-end">
+                            <div className="absolute inset-0" onClick={() => setIsBottomSheetOpen(false)}></div>
+                            <div className="relative w-full max-h-[80vh] overflow-y-auto glass-ios squircle-lg p-6 rounded-b-none translate-y-0 transition-transform duration-300 select-none">
+                                <div className="w-12 h-1 bg-zinc-300 dark:bg-zinc-700 rounded-full mx-auto mb-5"></div>
+                                <h3 className="text-xs font-extrabold uppercase tracking-widest text-zinc-400 dark:text-zinc-500 mb-4 text-center">DRF Knowledge Hub</h3>
+                                
+                                <div className="grid grid-cols-1 gap-2.5">
+                                    {menuItems.map(item => {
+                                        const Icon = item.icon;
+                                        const isActive = activeTab === item.id;
+                                        return (
+                                            <button
+                                                key={item.id}
+                                                onClick={() => switchView(item.id)}
+                                                className={`flex items-center space-x-3 px-4 py-3.5 squircle-md text-xs font-bold transition w-full text-left ${
+                                                    isActive ? 'bg-iosBlue text-white' : 'bg-white/50 dark:bg-zinc-900/50 text-zinc-700 dark:text-zinc-300'
+                                                }`}
+                                            >
+                                                <Icon />
+                                                <span>{item.title}</span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                </div>
+            );
+        }
+
+        function CollapsibleSection({ title, category, defaultOpen = false, children }) {
+            const [isOpen, setIsOpen] = useState(defaultOpen);
+            return (
+                <div className="glass-ios squircle-md overflow-hidden transition-all duration-300 shadow-sm border border-zinc-200/40 dark:border-zinc-800/40 mb-4">
+                    <button 
+                        onClick={() => setIsOpen(!isOpen)}
+                        className="w-full flex items-center justify-between p-5 text-left font-bold text-zinc-800 dark:text-white hover:bg-zinc-100/50 dark:hover:bg-zinc-900/30 transition select-none"
+                    >
+                        <div>
+                            {category && <span className="text-[10px] font-black uppercase text-iosBlue block tracking-widest mb-1">{category}</span>}
+                            <span className="text-sm md:text-base leading-tight font-extrabold">{title}</span>
+                        </div>
+                        <span className={`transform transition-transform duration-300 p-1.5 bg-zinc-200/50 dark:bg-zinc-800/40 rounded-full text-zinc-500 ${isOpen ? 'rotate-180' : 'rotate-0'}`}>
+                            <Icons.ChevronDown />
+                        </span>
+                    </button>
+                    <div className={`transition-all duration-300 ${isOpen ? 'max-h-[5000px] border-t border-zinc-200/20 dark:border-zinc-800/20 p-5 bg-white/20 dark:bg-zinc-900/10' : 'max-h-0 overflow-hidden p-0'}`}>
+                        {children}
+                    </div>
+                </div>
+            );
+        }
+
+        function CodeBlock({ code, language = 'python', id, copy }) {
+            return (
+                <div className="relative bg-zinc-900 dark:bg-zinc-950 squircle-md overflow-hidden shadow-xl border border-zinc-850/60 my-4 select-text">
+                    <div className="flex items-center justify-between px-4 py-3 bg-zinc-850/70 border-b border-zinc-800/30 select-none">
+                        <div className="flex items-center space-x-2">
+                            <span className="w-3 h-3 rounded-full bg-iosRed inline-block opacity-80"></span>
+                            <span className="w-3 h-3 rounded-full bg-amber-500 inline-block opacity-80"></span>
+                            <span className="w-3 h-3 rounded-full bg-iosGreen inline-block opacity-80"></span>
+                            <span className="text-[10px] font-mono text-zinc-500 font-extrabold pl-2 uppercase">{language}</span>
+                        </div>
+                        <button
+                            onClick={() => copy(code, id)}
+                            className="flex items-center space-x-1 text-xs text-zinc-400 hover:text-white transition bg-zinc-800/40 px-2.5 py-1 rounded-md"
+                        >
+                            {id === copy ? <Icons.Check /> : <Icons.Copy />}
+                            <span className="font-semibold text-[10px]">{id === copy ? 'Copied' : 'Copy'}</span>
+                        </button>
+                    </div>
+                    <pre className="p-5 font-mono text-xs md:text-sm overflow-x-auto text-emerald-400/90 leading-relaxed max-h-[500px]">
+                        <code>{code}</code>
+                    </pre>
+                </div>
+            );
+        }
+
+        function OverviewTab({ copy, copiedId }) {
+            return (
+                <div className="space-y-6">
+                    <section className="glass-ios p-6 squircle-md">
+                        <h3 className="text-base font-bold mb-3 text-zinc-900 dark:text-white flex items-center space-x-2">
+                            <Icons.Book />
+                            <span>About Django REST Framework</span>
+                        </h3>
+                        <p className="text-xs md:text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                            Django REST Framework (DRF) is an enterprise-grade toolkit optimized for creating performant, secure, and flexible REST APIs on top of Python and Django. It provides high-efficiency serialization wrappers, native class abstractions for views, token mechanisms, and an elegant self-documenting HTML interface.
+                        </p>
+                    </section>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="glass-ios p-6 squircle-md flex flex-col justify-between">
+                            <div>
+                                <h4 className="text-xs font-extrabold text-iosBlue uppercase tracking-wider mb-4 flex items-center space-x-2">
+                                    <Icons.Zap />
+                                    <span>DRF Pipeline Lifecycle</span>
+                                </h4>
+                                <ol className="space-y-4 text-xs font-semibold">
+                                    {[
+                                        { s: "1", title: "URL Route Map Resolving", desc: "DRF routes map requests to matching view functions." },
+                                        { s: "2", title: "Identity Validation & Authentication", desc: "Decodes credentials (JWT, Session, or simple database Tokens)." },
+                                        { s: "3", title: "Granular Permission Checks", desc: "Enforces strict authorization lists before executing logic." },
+                                        { s: "4", title: "Throttling Threshold Analysis", desc: "Saves databases from abuse by enforcing request speed boundaries." },
+                                        { s: "5", title: "View Execution & Deserialization", desc: "Fills, validates, filters, and commits transactions." }
+                                    ].map(step => (
+                                        <li key={step.s} className="flex items-start space-x-3">
+                                            <span className="bg-iosBlue/10 text-iosBlue w-6 h-6 rounded-full flex items-center justify-center shrink-0 font-bold">{step.s}</span>
+                                            <div>
+                                                <p className="text-zinc-800 dark:text-white font-bold">{step.title}</p>
+                                                <p className="text-[10px] text-zinc-400 font-medium leading-normal">{step.desc}</p>
+                                            </div>
+                                        </li>
+                                    ))}
+                                </ol>
+                            </div>
+                        </div>
+
+                        <div className="glass-ios p-6 squircle-md flex flex-col justify-between">
+                            <div>
+                                <h4 className="text-xs font-extrabold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider mb-4">CLI Init Commands</h4>
+                                <div className="space-y-4">
+                                    <div className="bg-zinc-900 text-slate-300 font-mono text-[11px] p-4 squircle-sm border border-zinc-800">
+                                        pip install djangorestframework django-filter
+                                    </div>
+                                    <p className="text-xs text-zinc-400 font-medium">Add REST API support inside settings apps:</p>
+                                    <div className="bg-zinc-900 text-slate-300 font-mono text-[11px] p-4 squircle-sm border border-zinc-800">
+                                        INSTALLED_APPS = [<br/>
+                                        &nbsp;&nbsp;&nbsp;&nbsp;'django.contrib.admin',<br/>
+                                        &nbsp;&nbsp;&nbsp;&nbsp;...,<br/>
+                                        &nbsp;&nbsp;&nbsp;&nbsp;'rest_framework',<br/>
+                                        ]
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="mt-6 pt-4 border-t border-zinc-200/50 dark:border-zinc-800/40 flex items-center justify-between text-[11px] text-zinc-400">
+                                <span className="font-mono">django-rest-framework.org</span>
+                                <span className="font-semibold text-iosBlue">Core Framework</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function SerializersTab({ copy, copiedId }) {
+            const [selectedSubTab, setSelectedSubTab] = useState('raw');
+
+            const codes = {
+                raw: `from rest_framework import serializers\nfrom .models import Movie\n\nclass MovieSerializer(serializers.Serializer):\n    id = serializers.IntegerField(read_only=True)\n    name = serializers.CharField(max_length=100)\n    description = serializers.CharField()\n    active = serializers.BooleanField(default=True)\n\n    # Manual control of creation logic\n    def create(self, validated_data):\n        return Movie.objects.create(**validated_data)\n\n    # Manual control of update logic\n    def update(self, instance, validated_data):\n        instance.name = validated_data.get('name', instance.name)\n        instance.description = validated_data.get('description', instance.description)\n        instance.active = validated_data.get('active', instance.active)\n        instance.save()\n        return instance`,
+                model: `from rest_framework import serializers\nfrom .models import Movie, Review\n\nclass MovieSerializer(serializers.ModelSerializer):\n    # Custom computed read-only field\n    title_length = serializers.SerializerMethodField()\n\n    class Meta:\n        model = Movie\n        # Options: '__all__' or define clean arrays\n        fields = ['id', 'name', 'description', 'active', 'title_length']\n        # Alternatively use exclude: exclude = ['active']\n\n    def get_title_length(self, object):\n        return len(object.name)`,
+                nested: `# Demonstrates handling related objects within serializers\nclass ReviewSerializer(serializers.ModelSerializer):\n    class Meta:\n        model = Review\n        fields = '__all__'\n\nclass MovieDetailSerializer(serializers.ModelSerializer):\n    # variable name must match target model 'related_name'\n    reviews = ReviewSerializer(many=True, read_only=True)\n\n    class Meta:\n        model = Movie\n        fields = ['id', 'name', 'description', 'reviews']`,
+                hyperlinked: `class MovieHyperlinkedSerializer(serializers.HyperlinkedModelSerializer):\n    # Replaces raw ID primary keys with hyperlinked absolute URL representations\n    class Meta:\n        model = Movie\n        fields = ['url', 'id', 'name', 'description']\n        extra_kwargs = {\n            'url': {'view_name': 'movie-detail', 'lookup_field': 'pk'}\n        }`
+            };
+
+            return (
+                <div className="space-y-6">
+                    <div className="glass-ios p-6 squircle-md">
+                        <h3 className="text-base font-bold mb-3 text-zinc-900 dark:text-white">Serializer Pipeline Mechanics</h3>
+                        <p className="text-xs md:text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed mb-5">
+                            Serializers deconstruct Django model records into standard Python dictionaries readable as JSON payloads, and reconstruct JSON inputs safely back to database records with embedded sanitization hooks.
+                        </p>
+                        
+                        <div className="flex bg-zinc-200/50 dark:bg-zinc-900/50 p-1 rounded-xl w-full overflow-x-auto select-none">
+                            {['raw', 'model', 'nested', 'hyperlinked'].map(sub => (
+                                <button
+                                    key={sub}
+                                    onClick={() => setSelectedSubTab(sub)}
+                                    className={`flex-1 shrink-0 px-4 py-2 text-[10px] md:text-xs font-bold uppercase transition rounded-lg ${
+                                        selectedSubTab === sub 
+                                            ? 'bg-white dark:bg-zinc-800 text-iosBlue shadow-md shadow-zinc-200/40 dark:shadow-none' 
+                                            : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-white'
+                                    }`}
+                                >
+                                    {sub === 'raw' && 'Base Serializer'}
+                                    {sub === 'model' && 'ModelSerializer'}
+                                    {sub === 'nested' && 'Nested Tree'}
+                                    {sub === 'hyperlinked' && 'Hyperlinks'}
+                                </button>
+                            ))}
+                        </div>
+
+                        <div className="mt-5">
+                            {selectedSubTab === 'raw' && (
+                                <p className="text-xs text-zinc-400 font-semibold mb-2">Base class requiring manual declaration of database inputs and logic commands:</p>
+                            )}
+                            {selectedSubTab === 'model' && (
+                                <p className="text-xs text-zinc-400 font-semibold mb-2">Reflective parser automatically creating default CRUD hooks based on model schemas:</p>
+                            )}
+                            {selectedSubTab === 'nested' && (
+                                <p className="text-xs text-zinc-400 font-semibold mb-2">Nested JSON mapping structures for tracking relational child parameters cleanly:</p>
+                            )}
+                            {selectedSubTab === 'hyperlinked' && (
+                                <p className="text-xs text-zinc-400 font-semibold mb-2">Exposes direct URL paths for navigation instead of dry primary keys:</p>
+                            )}
+                            <CodeBlock code={codes[selectedSubTab]} id={`serializer_${selectedSubTab}`} copy={copy} />
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function ViewsTab({ copy, copiedId }) {
+            const [selectedSubTab, setSelectedSubTab] = useState('fbv');
+
+            const codes = {
+                fbv: `from rest_framework.decorators import api_view\nfrom rest_framework.response import Response\nfrom rest_framework import status\nfrom .models import Movie\nfrom .serializers import MovieSerializer\n\n@api_view(['GET', 'POST'])\ndef movie_list(request):\n    if request.method == 'GET':\n        movies = Movie.objects.all()\n        serializer = MovieSerializer(movies, many=True)\n        return Response(serializer.data)\n        \n    elif request.method == 'POST':\n        serializer = MovieSerializer(data=request.data)\n        if serializer.is_valid():\n            serializer.save()\n            return Response(serializer.data, status=status.HTTP_201_CREATED)\n        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)`,
+                apiview: `from rest_framework.views import APIView\nfrom rest_framework.response import Response\nfrom rest_framework import status\nfrom .models import Movie\nfrom .serializers import MovieSerializer\n\nclass MovieListAV(APIView):\n    def get(self, request):\n        movies = Movie.objects.all()\n        serializer = MovieSerializer(movies, many=True)\n        return Response(serializer.data)\n\n    def post(self, request):\n        serializer = MovieSerializer(data=request.data)\n        if serializer.is_valid():\n            serializer.save()\n            return Response(serializer.data, status=status.HTTP_201_CREATED)\n        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)`,
+                generic: `from rest_framework import generics, mixins\nfrom .models import Movie\nfrom .serializers import MovieSerializer\n\n# GenericAPIView encapsulates base configurations. We use mixins for actions.\nclass MovieListGeneric(generics.GenericAPIView, mixins.ListModelMixin, mixins.CreateModelMixin):\n    queryset = Movie.objects.all()\n    serializer_class = MovieSerializer\n\n    def get(self, request, *args, **kwargs):\n        return self.list(request, *args, **kwargs)\n\n    def post(self, request, *args, **kwargs):\n        return self.create(request, *args, **kwargs)`,
+                concrete: `from rest_framework import generics\nfrom .models import Movie\nfrom .serializers import MovieSerializer\n\n# Concrete classes already bundle correct mixin behavior natively.\nclass MovieListCreate(generics.ListCreateAPIView):\n    queryset = Movie.objects.all()\n    serializer_class = MovieSerializer\n\nclass MovieDetailUpdateDestroy(generics.RetrieveUpdateDestroyAPIView):\n    queryset = Movie.objects.all()\n    serializer_class = MovieSerializer`,
+                viewsets: `from rest_framework import viewsets\nfrom rest_framework.response import Response\nfrom django.shortcuts import get_object_or_404\nfrom .models import Movie\nfrom .serializers import MovieSerializer\n\n# ViewSet maps standard CRUD actions to standard routes automatically\nclass MovieViewSet(viewsets.ViewSet):\n    def list(self, request):\n        queryset = Movie.objects.all()\n        serializer = MovieSerializer(queryset, many=True)\n        return Response(serializer.data)\n\n    def retrieve(self, request, pk=None):\n        queryset = Movie.objects.all()\n        movie = get_object_or_404(queryset, pk=pk)\n        serializer = MovieSerializer(movie)\n        return Response(serializer.data)`
+            };
+
+            return (
+                <div className="space-y-6">
+                    <div className="glass-ios p-6 squircle-md">
+                        <h3 className="text-base font-bold mb-3 text-zinc-900 dark:text-white">Comparative Views Matrix</h3>
+                        <p className="text-xs md:text-sm text-zinc-500 dark:text-zinc-400 mb-5 leading-normal">
+                            Explore the structural tiers of views in DRF, charting progress from manual function execution up to dynamic routing abstractions:
+                        </p>
+                        
+                        <div className="flex bg-zinc-200/50 dark:bg-zinc-900/50 p-1 rounded-xl w-full overflow-x-auto select-none">
+                            {['fbv', 'apiview', 'generic', 'concrete', 'viewsets'].map(sub => (
+                                <button
+                                    key={sub}
+                                    onClick={() => setSelectedSubTab(sub)}
+                                    className={`flex-1 shrink-0 px-3 py-2 text-[10px] md:text-xs font-bold uppercase transition rounded-lg ${
+                                        selectedSubTab === sub 
+                                            ? 'bg-white dark:bg-zinc-800 text-iosBlue shadow-md' 
+                                            : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-white'
+                                    }`}
+                                >
+                                    {sub === 'fbv' && 'Functions'}
+                                    {sub === 'apiview' && 'APIView'}
+                                    {sub === 'generic' && 'Generic Mixin'}
+                                    {sub === 'concrete' && 'Concrete'}
+                                    {sub === 'viewsets' && 'ViewSets'}
+                                </button>
+                            ))}
+                        </div>
+
+                        <div className="mt-5">
+                            {selectedSubTab === 'fbv' && (
+                                <p className="text-xs text-zinc-400 font-semibold mb-2">Enforces direct routing based on method decorator states:</p>
+                            )}
+                            {selectedSubTab === 'apiview' && (
+                                <p className="text-xs text-zinc-400 font-semibold mb-2">Wraps standard views with explicit handlers mapped to requests:</p>
+                            )}
+                            {selectedSubTab === 'generic' && (
+                                <p className="text-xs text-zinc-400 font-semibold mb-2">Extends APIView, incorporating Mixins to easily bundle generic functions:</p>
+                            )}
+                            {selectedSubTab === 'concrete' && (
+                                <p className="text-xs text-zinc-400 font-semibold mb-2">Bundles standardized HTTP patterns into simple, pre-built endpoints:</p>
+                            )}
+                            {selectedSubTab === 'viewsets' && (
+                                <p className="text-xs text-zinc-400 font-semibold mb-2">Eliminates manual route declarations, relying on standard REST routers:</p>
+                            )}
+                            <CodeBlock code={codes[selectedSubTab]} id={`views_${selectedSubTab}`} copy={copy} />
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function ValidationTab({ copy, copiedId }) {
+            const validationCode = `from rest_framework import serializers\n\n# Helper validation function used directly in field parameters\ndef validate_secure_title(value):\n    if "admin" in value.lower():\n        raise serializers.ValidationError("Title cannot contain restricted words.")\n\nclass MovieSerializer(serializers.Serializer):\n    title = serializers.CharField(validators=[validate_secure_title])\n    description = serializers.CharField()\n    rating = serializers.IntegerField()\n\n    # 1. FIELD LEVEL VALIDATION (Format: validate_fieldname)\n    def validate_rating(self, value):\n        if value < 1 or value > 100:\n            raise serializers.ValidationError("Rating must sit between 1 and 100.")\n        return value\n\n    # 2. OBJECT LEVEL VALIDATION (Validating multiple fields simultaneously)\n    def validate(self, data):\n        if data['title'] == data['description']:\n            raise serializers.ValidationError("The title and the description must be distinctly different.")\n        return data`;
+
+            return (
+                <div className="space-y-6">
+                    <div className="glass-ios p-6 squircle-md">
+                        <h3 className="text-base font-bold mb-3 text-zinc-900 dark:text-white">The DRF Validation Engine</h3>
+                        <p className="text-xs md:text-sm text-zinc-600 dark:text-zinc-300 mb-5 leading-normal">
+                            DRF handles requests using hierarchical validation layers. Validation triggers during `.is_valid()` calls, checking inputs against three primary layers:
+                        </p>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 my-6">
+                            <div className="glass-ios p-4 squircle-sm">
+                                <h4 className="text-xs font-extrabold text-iosBlue uppercase tracking-wider mb-1">1. Custom Validators</h4>
+                                <p className="text-[11px] text-zinc-400 leading-relaxed font-medium">Reusable checks injected directly inside the field attribute definitions.</p>
+                            </div>
+                            <div className="glass-ios p-4 squircle-sm">
+                                <h4 className="text-xs font-extrabold text-iosBlue uppercase tracking-wider mb-1">2. Field Validation</h4>
+                                <p className="text-[11px] text-zinc-400 leading-relaxed font-medium">Targeted checks declared inside class methods matching field parameter keys.</p>
+                            </div>
+                            <div className="glass-ios p-4 squircle-sm">
+                                <h4 className="text-xs font-extrabold text-iosBlue uppercase tracking-wider mb-1">3. Object Validation</h4>
+                                <p className="text-[11px] text-zinc-400 leading-relaxed font-medium">A central method used to execute compound validation logic across the finalized data structure.</p>
+                            </div>
+                        </div>
+                        <CodeBlock code={validationCode} id="val_code" copy={copy} />
+                    </div>
+                </div>
+            );
+        }
+
+        function AuthPermissionsTab({ copy, copiedId }) {
+            const [selectedSub, setSelectedSub] = useState('auth');
+
+            const codes = {
+                auth: `# settings.py Configurations\nREST_FRAMEWORK = {\n    'DEFAULT_AUTHENTICATION_CLASSES': [\n        'rest_framework_simplejwt.authentication.JWTAuthentication', # JSON Web Tokens (recommended)\n        'rest_framework.authentication.TokenAuthentication',        # Database backed individual token keys\n        'rest_framework.authentication.SessionAuthentication',      # Standard Django cookies\n    ]\n}`,
+                token: `# Steps to utilize Token Authentication:\n# 1. Register rest_framework.authtoken inside INSTALLED_APPS\n# 2. Create custom views referencing default DRF tokens:\n\nfrom rest_framework.authtoken.views import obtain_auth_token\nfrom django.urls import path\n\nurlpatterns = [\n    path('api-token-auth/', obtain_auth_token, name='api_token_auth'),\n]\n\n# 3. Secure endpoint execution using Postman or headers:\n# Key: Authorization\n# Value: Token 9944b09199c62bcf9418ad846dd0e4bbdfc6ee4b`,
+                jwt: `# Utilizing Django REST Framework SimpleJWT:\n# 1. pip install djangorestframework_simplejwt\n# 2. Connect token views in urls.py:\n\nfrom rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView\nfrom django.urls import path\n\nurlpatterns = [\n    path('api/token/', TokenObtainPairView.as_view(), name='token_obtain_pair'),\n    path('api/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),\n]\n\n# Request Headers use: Authorization: Bearer <access_token>`,
+                custom_permission: `from rest_framework import permissions\n\nclass AdminOrReadOnly(permissions.BasePermission):\n    """\n    Enforces read-only methods for typical requests,\n    allowing write execution exclusively for staff admins.\n    """\n    def has_permission(self, request, view):\n        if request.method in permissions.SAFE_METHODS:\n            return True\n        return bool(request.user and request.user.is_staff)\n\nclass ReviewAuthorOrReadOnly(permissions.BasePermission):\n    """\n    granulate permissions to exact database model instances.\n    """\n    def has_object_permission(self, request, view, obj):\n        if request.method in permissions.SAFE_METHODS:\n            return True\n        return obj.author == request.user`
+            };
+
+            return (
+                <div className="space-y-6">
+                    <div className="glass-ios p-6 squircle-md">
+                        <h3 className="text-base font-bold mb-3 text-zinc-900 dark:text-white">Authentication & Granular Security</h3>
+                        <p className="text-xs md:text-sm text-zinc-600 dark:text-zinc-300 mb-5 leading-normal">
+                            Secure your API routes. Set up global authentication protocols and design customizable user access roles to safeguard database transactions.
+                        </p>
+
+                        <div className="flex bg-zinc-200/50 dark:bg-zinc-900/50 p-1 rounded-xl w-full overflow-x-auto select-none">
+                            {['auth', 'token', 'jwt', 'custom_permission'].map(sub => (
+                                <button
+                                    key={sub}
+                                    onClick={() => setSelectedSub(sub)}
+                                    className={`flex-1 shrink-0 px-3 py-2 text-[10px] md:text-xs font-bold uppercase transition rounded-lg ${
+                                        selectedSub === sub 
+                                            ? 'bg-white dark:bg-zinc-800 text-iosBlue shadow-md' 
+                                            : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-white'
+                                    }`}
+                                >
+                                    {sub === 'auth' && 'Global App'}
+                                    {sub === 'token' && 'Token Workflow'}
+                                    {sub === 'jwt' && 'JWT Scheme'}
+                                    {sub === 'custom_permission' && 'Custom Rules'}
+                                </button>
+                            ))}
+                        </div>
+
+                        <div className="mt-5">
+                            {selectedSub === 'auth' && (
+                                <p className="text-xs text-zinc-400 font-semibold mb-2">Declare your default security classes inside `settings.py` first:</p>
+                            )}
+                            {selectedSub === 'token' && (
+                                <p className="text-xs text-zinc-400 font-semibold mb-2">Traditional Token scheme utilizing relational databases to authorize profiles:</p>
+                            )}
+                            {selectedSub === 'jwt' && (
+                                <p className="text-xs text-zinc-400 font-semibold mb-2">Stateless JWT structures relying on Access/Refresh token pairs:</p>
+                            )}
+                            {selectedSub === 'custom_permission' && (
+                                <p className="text-xs text-zinc-400 font-semibold mb-2">Custom-build object-level checks to limit execution to active record authors:</p>
+                            )}
+                            <CodeBlock code={codes[selectedSub]} id={`sec_${selectedSub}`} copy={copy} />
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function ThrottlingTab({ copy, copiedId }) {
+            const throttleCode = `# settings.py Global Configurations\nREST_FRAMEWORK = {\n    'DEFAULT_THROTTLE_CLASSES': [\n        'rest_framework.throttling.AnonRateThrottle',\n        'rest_framework.throttling.UserRateThrottle'\n    ],\n    'DEFAULT_THROTTLE_RATES': {\n        'anon': '100/day',          # Anonymous IP Limit\n        'user': '1000/day',         # Authenticated User Limit\n        'review-scope': '5/minute',  # Custom targeted scope\n    }\n}\n\n# views.py Applying customized scopes\nfrom rest_framework.views import APIView\nfrom rest_framework.throttling import ScopedRateThrottle\n\nclass PremiumDetailAPI(APIView):\n    # Restricts execution based on scoped rates mapped inside settings.py\n    throttle_classes = [ScopedRateThrottle]\n    throttle_scope = 'review-scope'`;
+
+            return (
+                <div className="space-y-6">
+                    <div className="glass-ios p-6 squircle-md">
+                        <h3 className="text-base font-bold mb-3 text-zinc-900 dark:text-white">Rate Limiting (Throttling)</h3>
+                        <p className="text-xs md:text-sm text-zinc-600 dark:text-zinc-300 mb-5 leading-normal">
+                            Prevent bot abuse, brute-force exploits, and server overloads by setting global request thresholds for both anonymous and authenticated endpoints.
+                        </p>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                            <div className="glass-ios p-4 squircle-sm">
+                                <h4 className="text-xs font-extrabold text-iosBlue uppercase tracking-wider mb-1">AnonRateThrottle</h4>
+                                <p className="text-[11px] text-zinc-400 font-medium">Filters incoming unauthorized payloads using individual client IP tracking metrics.</p>
+                            </div>
+                            <div className="glass-ios p-4 squircle-sm">
+                                <h4 className="text-xs font-extrabold text-iosBlue uppercase tracking-wider mb-1">UserRateThrottle</h4>
+                                <p className="text-[11px] text-zinc-400 font-medium">Implements custom speed limits linked to authenticated user accounts.</p>
+                            </div>
+                        </div>
+                        <CodeBlock code={throttleCode} id="th_code" copy={copy} />
+                    </div>
+                </div>
+            );
+        }
+
+        function FilteringPaginationTab({ copy, copiedId }) {
+            const [selectedSub, setSelectedSub] = useState('filtering');
+
+            const codes = {
+                filtering: `# Requires: pip install django-filter\n# Add 'django_filters' to your settings.py INSTALLED_APPS\n\nfrom django_filters.rest_framework import DjangoFilterBackend\nfrom rest_framework import generics, filters\nfrom .models import Movie\nfrom .serializers import MovieSerializer\n\nclass MovieListSearch(generics.ListAPIView):\n    queryset = Movie.objects.all()\n    serializer_class = MovieSerializer\n    \n    # Enforcing filtering & search engines within the generic view\n    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]\n    \n    # 1. Exact Field Filters\n    filterset_fields = ['active', 'director']\n    \n    # 2. Text Search. Supports search prefixes (^ starts-with, = exact, @ full-text)\n    search_fields = ['name', '^director']\n    \n    # 3. Dynamic Ordering Fields\n    ordering_fields = ['avg_rating', 'created_at']`,
+                pagination: `from rest_framework.pagination import PageNumberPagination, LimitOffsetPagination, CursorPagination\n\n# 1. PAGE NUMBER PAGINATION\nclass StandardPagePagination(PageNumberPagination):\n    page_size = 10\n    page_query_param = 'p'\n    max_page_size = 100\n\n# 2. LIMIT OFFSET PAGINATION\nclass StandardLimitPagination(LimitOffsetPagination):\n    default_limit = 10\n    max_limit = 50\n\n# 3. CURSOR PAGINATION (High-performance feed standard)\nclass ActivityFeedPagination(CursorPagination):\n    page_size = 10\n    ordering = '-created_at'\n    cursor_query_param = 'pointer'`
+            };
+
+            return (
+                <div className="space-y-6">
+                    <div className="glass-ios p-6 squircle-md">
+                        <h3 className="text-base font-bold mb-3 text-zinc-900 dark:text-white">API Data Controls</h3>
+                        <p className="text-xs md:text-sm text-zinc-600 dark:text-zinc-300 mb-5 leading-normal">
+                            Limit database query overheads on clients by implementing search filters, sorting systems, and cursor-based pagination.
+                        </p>
+
+                        <div className="flex bg-zinc-200/50 dark:bg-zinc-900/50 p-1 rounded-xl w-full overflow-x-auto select-none">
+                            <button
+                                onClick={() => setSelectedSub('filtering')}
+                                className={`flex-1 px-4 py-2 text-[10px] md:text-xs font-bold uppercase transition rounded-lg ${
+                                    selectedSub === 'filtering' 
+                                        ? 'bg-white dark:bg-zinc-800 text-iosBlue shadow-md' 
+                                        : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-white'
+                                }`}
+                            >
+                                Filters & Search
+                            </button>
+                            <button
+                                onClick={() => setSelectedSub('pagination')}
+                                className={`flex-1 px-4 py-2 text-[10px] md:text-xs font-bold uppercase transition rounded-lg ${
+                                    selectedSub === 'pagination' 
+                                        ? 'bg-white dark:bg-zinc-800 text-iosBlue shadow-md' 
+                                        : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-white'
+                                }`}
+                            >
+                                Pagination Models
+                            </button>
+                        </div>
+
+                        <div className="mt-5">
+                            {selectedSub === 'filtering' ? (
+                                <p className="text-xs text-zinc-400 font-semibold mb-2">Setup dynamic lookup classes to streamline searches:</p>
+                            ) : (
+                                <p className="text-xs text-zinc-400 font-semibold mb-2">Leverage paging schemes to manage dataset volumes efficiently:</p>
+                            )}
+                            <CodeBlock code={codes[selectedSub]} id={`ctrl_${selectedSub}`} copy={copy} />
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function TestingTab({ copy, copiedId }) {
+            const testCode = `from django.contrib.auth.models import User\nfrom django.urls import reverse\nfrom rest_framework import status\nfrom rest_framework.test import APITestCase\nfrom rest_framework.authtoken.models import Token\nfrom .models import StreamPlatform\n\nclass StreamPlatformTestCase(APITestCase):\n    \n    def setUp(self):\n        # 1. Establish database baseline setup data\n        self.user = User.objects.create_user(username="test_admin", password="password@123")\n        self.token = Token.objects.create(user=self.user)\n        \n        # 2. Inject Auth credentials automatically inside client state\n        self.client.credentials(HTTP_AUTHORIZATION='Token ' + self.token.key)\n        \n    def test_stream_platform_list(self):\n        url = reverse('streamplatform-list')\n        response = self.client.get(url)\n        self.assertEqual(response.status_code, status.HTTP_200_OK)\n        \n    def test_authenticated_platform_creation_forbidden_for_standard_user(self):\n        url = reverse('streamplatform-list')\n        payload = {\n            "name": "Netflix Prime",\n            "about": "Custom stream testing platform profile.",\n            "website": "https://netflix.test"\n        }\n        response = self.client.post(url, payload)\n        # Test checks if correct permission constraints (e.g., Staff only) are active\n        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)`;
+
+            return (
+                <div className="space-y-6">
+                    <div className="glass-ios p-6 squircle-md">
+                        <h3 className="text-base font-bold mb-3 text-zinc-900 dark:text-white">APITestCase Framework</h3>
+                        <p className="text-xs md:text-sm text-zinc-600 dark:text-zinc-300 mb-5 leading-normal">
+                            Guarantee API reliability. Build optimized diagnostic scripts inheriting from `APITestCase` to validate permission sets and response statuses.
+                        </p>
+                        <CodeBlock code={testCode} id="t_code" copy={copy} />
+                    </div>
+                </div>
+            );
+        }
+
+        function ArchitectTab({ copy, copiedId }) {
+            const [modelName, setModelName] = useState('Movie');
+            const [viewType, setViewType] = useState('ModelViewSet');
+            const [authType, setAuthType] = useState('Token');
+            const [selectedFile, setSelectedFile] = useState('views.py');
+
+            const models_py = `from django.db import models\n\nclass ${modelName}(models.Model):\n    title = models.CharField(max_length=150)\n    description = models.TextField()\n    active = models.BooleanField(default=True)\n    avg_rating = models.FloatField(default=0.0)\n    created_at = models.DateTimeField(auto_now_add=True)\n\n    def __str__(self):\n        return self.title`;
+
+            const serializers_py = `from rest_framework import serializers\nfrom .models import ${modelName}\n\nclass ${modelName}Serializer(serializers.ModelSerializer):\n    # Serializer Method Field (Custom attribute computation)\n    title_length = serializers.SerializerMethodField()\n\n    class Meta:\n        model = ${modelName}\n        fields = '__all__'\n\n    def get_title_length(self, object):\n        return len(object.title)\n\n    # Field-level Validation\n    def validate_title(self, value):\n        if len(value) < 2:\n            raise serializers.ValidationError("Title is way too short!")\n        return value\n\n    # Object-level Validation\n    def validate(self, data):\n        if data['title'] == data['description']:\n            raise serializers.ValidationError("Title and description cannot match!")\n        return data`;
+
+            const views_py = `from rest_framework import ${viewType === 'ModelViewSet' ? 'viewsets' : 'generics'}, filters\nfrom django_filters.rest_framework import DjangoFilterBackend\nfrom rest_framework.permissions import IsAuthenticatedOrReadOnly\n${authType === 'Token' ? "from rest_framework.authentication import TokenAuthentication" : authType === 'JWT' ? "from rest_framework_simplejwt.authentication import JWTAuthentication" : "from rest_framework.authentication import SessionAuthentication"}\nfrom .models import ${modelName}\nfrom .serializers import ${modelName}Serializer\n\n${
+                viewType === 'ModelViewSet' 
+                    ? `class ${modelName}ViewSet(viewsets.ModelViewSet):\n    queryset = ${modelName}.objects.all()\n    serializer_class = ${modelName}Serializer`
+                    : `class ${modelName}ListCreate(generics.ListCreateAPIView):\n    queryset = ${modelName}.objects.all()\n    serializer_class = ${modelName}Serializer\n\nclass ${modelName}Detail(generics.RetrieveUpdateDestroyAPIView):\n    queryset = ${modelName}.objects.all()\n    serializer_class = ${modelName}Serializer`
+            }\n    permission_classes = [IsAuthenticatedOrReadOnly]\n    authentication_classes = [${authType === 'Token' ? 'TokenAuthentication' : authType === 'JWT' ? 'JWTAuthentication' : 'SessionAuthentication'}]\n\n    # Data sorting & Filtering backends\n    filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]\n    filterset_fields = ['active']\n    search_fields = ['title', 'description']\n    ordering_fields = ['avg_rating']`;
+
+            const urls_py = `from django.urls import path, include\n${viewType === 'ModelViewSet' ? "from rest_framework.routers import DefaultRouter\nfrom .views import " + modelName + "ViewSet" : "from .views import " + modelName + "ListCreate, " + modelName + "Detail"}\n\n${
+                viewType === 'ModelViewSet'
+                    ? `router = DefaultRouter()\nrouter.register('${modelName.toLowerCase()}s', ${modelName}ViewSet, basename='${modelName.toLowerCase()}')\n\nurlpatterns = [\n    path('', include(router.urls)),\n]`
+                    : `urlpatterns = [\n    path('${modelName.toLowerCase()}s/', ${modelName}ListCreate.as_view(), name='${modelName.toLowerCase()}-list'),\n    path('${modelName.toLowerCase()}s/<int:pk>/', ${modelName}Detail.as_view(), name='${modelName.toLowerCase()}-detail'),\n]`
+            }`;
+
+            const files = {
+                'models.py': models_py,
+                'serializers.py': serializers_py,
+                'views.py': views_py,
+                'urls.py': urls_py
+            };
+
+            return (
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    {/* Architectural Controls block */}
+                    <div className="lg:col-span-1 glass-ios p-6 squircle-md space-y-6">
+                        <h3 className="font-extrabold text-base text-zinc-900 dark:text-white border-b border-zinc-200/45 dark:border-zinc-800/40 pb-3 uppercase tracking-wider">Blueprint Engine</h3>
+                        
+                        <div>
+                            <label className="block text-[10px] font-black text-zinc-400 uppercase tracking-widest mb-1.5">Model Identifier</label>
+                            <input 
+                                type="text"
+                                value={modelName}
+                                onChange={(e) => setModelName(e.target.value.replace(/[^a-zA-Z]/g, ''))}
+                                className="w-full px-4 py-2.5 border border-zinc-200 dark:border-zinc-850 bg-white/70 dark:bg-zinc-900/60 rounded-xl text-xs font-bold focus:ring-2 focus:ring-iosBlue"
+                            />
+                        </div>
+
+                        <div>
+                            <label className="block text-[10px] font-black text-zinc-400 uppercase tracking-widest mb-1.5">Endpoints Pattern</label>
+                            <div className="grid grid-cols-2 gap-2">
+                                {['ModelViewSet', 'Concrete Views'].map(v => (
+                                    <button
+                                        key={v}
+                                        onClick={() => setViewType(v)}
+                                        className={`py-2 text-[11px] font-bold rounded-lg border transition ${
+                                            viewType === v 
+                                                ? 'bg-iosBlue text-white border-iosBlue shadow-md' 
+                                                : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900'
+                                        }`}
+                                    >
+                                        {v}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div>
+                            <label className="block text-[10px] font-black text-zinc-400 uppercase tracking-widest mb-1.5">Authentication Engine</label>
+                            <div className="grid grid-cols-3 gap-2">
+                                {['Token', 'JWT', 'Session'].map(a => (
+                                    <button
+                                        key={a}
+                                        onClick={() => setAuthType(a)}
+                                        className={`py-2 text-[11px] font-bold rounded-lg border transition ${
+                                            authType === a 
+                                                ? 'bg-iosBlue text-white border-iosBlue shadow-md' 
+                                                : 'border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-900'
+                                        }`}
+                                    >
+                                        {a}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="p-4 bg-iosBlue/10 text-iosBlue squircle-sm text-xs leading-relaxed font-semibold space-y-1.5">
+                            <span className="font-extrabold uppercase tracking-wider text-[10px] flex items-center space-x-1">
+                                <Icons.Info />
+                                <span>Design System Rules</span>
+                            </span>
+                            <p className="text-[11px] leading-normal opacity-90">
+                                This dynamically generates synchronized Django modules depending on your choices. Keep imports consistent across your apps directory!
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* Previews display area */}
+                    <div className="lg:col-span-2 space-y-4">
+                        <div className="flex bg-zinc-200/50 dark:bg-zinc-900/50 p-1 rounded-xl w-full overflow-x-auto select-none">
+                            {Object.keys(files).map(fileName => (
+                                <button
+                                    key={fileName}
+                                    onClick={() => setSelectedFile(fileName)}
+                                    className={`flex-1 shrink-0 px-4 py-2 text-[11px] font-mono font-bold transition rounded-lg ${
+                                        selectedFile === fileName 
+                                            ? 'bg-white dark:bg-zinc-800 text-iosBlue shadow-md' 
+                                            : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-white'
+                                    }`}
+                                >
+                                    {fileName}
+                                </button>
+                            ))}
+                        </div>
+
+                        <CodeBlock 
+                            code={files[selectedFile]} 
+                            language="python" 
+                            id={`arch_${selectedFile}`} 
+                            copy={copy} 
+                        />
+                    </div>
+                </div>
+            );
+        }
+
+        function SandboxTab() {
+            const initialData = [
+                { id: 1, title: "Inception", description: "Dreams within dreams inside a visual sci-fi masterpiece.", active: true, avg_rating: 9.2 },
+                { id: 2, title: "The Dark Knight", description: "Enthralling superhero vigilantism in Gotham City.", active: true, avg_rating: 9.5 },
+                { id: 3, title: "Interstellar", description: "Galactic exploration epic across deep wormholes.", active: true, avg_rating: 8.8 }
+            ];
+
+            const [database, setDatabase] = useState(initialData);
+            const [inputTitle, setInputTitle] = useState('');
+            const [inputDesc, setInputDesc] = useState('');
+            const [inputRating, setInputRating] = useState('8.0');
+            const [isActive, setIsActive] = useState(true);
+
+            const [method, setMethod] = useState('GET');
+            const [statusCode, setStatusCode] = useState('200 OK');
+            const [responseBody, setResponseBody] = useState(JSON.stringify(initialData, null, 4));
+            const [logMsg, setLogMsg] = useState('System initialized. Awaiting API request commands.');
+
+            const handleGET = () => {
+                setMethod('GET');
+                setStatusCode('200 OK');
+                setResponseBody(JSON.stringify(database, null, 4));
+                setLogMsg('GET completed. Model instances read and deconstructed into valid JSON values.');
+            };
+
+            const handlePOST = (e) => {
+                e.preventDefault();
+                if (!inputTitle || !inputDesc) {
+                    setStatusCode('400 BAD REQUEST');
+                    setResponseBody(JSON.stringify({ "title": ["Field is mandatory."], "description": ["Field is mandatory."] }, null, 4));
+                    setLogMsg('Deserialization failed. Validation filters flagged structural errors.');
+                    return;
+                }
+
+                if (inputTitle === inputDesc) {
+                    setStatusCode('400 BAD REQUEST');
+                    setResponseBody(JSON.stringify({ "non_field_errors": ["The title and description must be distinctly different."] }, null, 4));
+                    setLogMsg('Validation rejected. Object-level validate() caught identical text values.');
+                    return;
+                }
+
+                const parsedRating = parseFloat(inputRating);
+                if (parsedRating < 1 || parsedRating > 10) {
+                    setStatusCode('400 BAD REQUEST');
+                    setResponseBody(JSON.stringify({ "avg_rating": ["Rating must sit between 1 and 10."] }, null, 4));
+                    setLogMsg('validate_rating check failed.');
+                    return;
+                }
+
+                const newRecord = {
+                    id: database.length > 0 ? Math.max(...database.map(m => m.id)) + 1 : 1,
+                    title: inputTitle,
+                    description: inputDesc,
+                    active: isActive,
+                    avg_rating: parsedRating
+                };
+
+                const updatedDb = [...database, newRecord];
+                setDatabase(updatedDb);
+                setMethod('POST');
+                setStatusCode('201 CREATED');
+                setResponseBody(JSON.stringify(newRecord, null, 4));
+                setLogMsg('Payload resolved. New database record saved via Movie.objects.create().');
+
+                setInputTitle('');
+                setInputDesc('');
+            };
+
+            const handleDELETE = (id) => {
+                const updatedDb = database.filter(item => item.id !== id);
+                setDatabase(updatedDb);
+                setMethod('DELETE');
+                setStatusCode('204 NO CONTENT');
+                setResponseBody('');
+                setLogMsg(`Purged record #${id} from memory. instance.delete() completed.`);
+            };
+
+            const handleReset = () => {
+                setDatabase(initialData);
+                setMethod('GET');
+                setStatusCode('200 OK');
+                setResponseBody(JSON.stringify(initialData, null, 4));
+                setLogMsg('Database reset to defaults.');
+            };
+
+            return (
+                <div className="space-y-6">
+                    <div className="glass-ios p-6 squircle-md">
+                        <h3 className="text-sm font-bold mb-2 text-zinc-900 dark:text-white flex items-center space-x-2">
+                            <span className="w-2.5 h-2.5 rounded-full bg-iosGreen"></span>
+                            <span>Browsable API Simulator</span>
+                        </h3>
+                        <p className="text-xs md:text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">
+                            A fully simulated mock of the DRF Browsable API. Formulate records below to test structural validation errors, serializer fields, and response codes.
+                        </p>
+                    </div>
+
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div className="space-y-6">
+                            <div className="glass-ios p-6 squircle-md">
+                                <h4 className="font-extrabold text-xs text-zinc-400 uppercase tracking-widest mb-4">POST /api/movies/ - Create Record</h4>
+                                <form onSubmit={handlePOST} className="space-y-4">
+                                    <div>
+                                        <label className="block text-[10px] font-black text-zinc-400 uppercase mb-1 tracking-wider">Movie Title</label>
+                                        <input 
+                                            type="text" 
+                                            value={inputTitle}
+                                            onChange={(e) => setInputTitle(e.target.value)}
+                                            placeholder="e.g. Interstellar"
+                                            className="w-full px-3.5 py-2 border border-zinc-200 dark:border-zinc-850 bg-white/70 dark:bg-zinc-900/60 rounded-xl text-xs font-bold focus:ring-2 focus:ring-iosBlue"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-[10px] font-black text-zinc-400 uppercase mb-1 tracking-wider">Description</label>
+                                        <textarea 
+                                            value={inputDesc}
+                                            onChange={(e) => setInputDesc(e.target.value)}
+                                            placeholder="Overview text..."
+                                            rows="2"
+                                            className="w-full px-3.5 py-2 border border-zinc-200 dark:border-zinc-850 bg-white/70 dark:bg-zinc-900/60 rounded-xl text-xs font-bold focus:ring-2 focus:ring-iosBlue"
+                                        ></textarea>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <label className="block text-[10px] font-black text-zinc-400 uppercase mb-1 tracking-wider">Avg Rating (1.0-10.0)</label>
+                                            <input 
+                                                type="number" 
+                                                step="0.1"
+                                                value={inputRating}
+                                                onChange={(e) => setInputRating(e.target.value)}
+                                                className="w-full px-3.5 py-2 border border-zinc-200 dark:border-zinc-850 bg-white/70 dark:bg-zinc-900/60 rounded-xl text-xs font-bold focus:ring-2 focus:ring-iosBlue"
+                                            />
+                                        </div>
+                                        <div className="flex items-center pt-5">
+                                            <input 
+                                                type="checkbox" 
+                                                id="activeCheck" 
+                                                checked={isActive}
+                                                onChange={(e) => setIsActive(e.target.checked)}
+                                                className="w-4 h-4 text-iosBlue border-zinc-300 rounded focus:ring-iosBlue"
+                                            />
+                                            <label htmlFor="activeCheck" className="ml-2 text-xs font-bold text-zinc-500">Is Published</label>
+                                        </div>
+                                    </div>
+                                    <button 
+                                        type="submit"
+                                        className="w-full bg-iosBlue hover:bg-iosBlue/90 text-white font-bold py-2.5 rounded-xl text-xs tracking-wider uppercase transition shadow-md"
+                                    >
+                                        Execute POST Request
+                                    </button>
+                                </form>
+                            </div>
+
+                            {/* Live records table */}
+                            <div className="glass-ios p-6 squircle-md">
+                                <div className="flex items-center justify-between mb-4">
+                                    <h4 className="font-extrabold text-xs text-zinc-400 uppercase tracking-widest">Sandbox Database Context</h4>
+                                    <button 
+                                        onClick={handleReset}
+                                        className="text-xs text-iosBlue hover:opacity-80 font-bold flex items-center space-x-1"
+                                    >
+                                        <Icons.Refresh />
+                                        <span>Restore Default State</span>
+                                    </button>
+                                </div>
+                                {database.length === 0 ? (
+                                    <p className="text-xs text-zinc-400 text-center py-4 italic">No active records. Complete a POST to populate.</p>
+                                ) : (
+                                    <div className="divide-y divide-zinc-200/50 dark:divide-zinc-800/40">
+                                        {database.map(item => (
+                                            <div key={item.id} className="py-3.5 flex items-center justify-between">
+                                                <div>
+                                                    <div className="flex items-center space-x-2">
+                                                        <span className="text-xs font-mono text-zinc-400 font-bold">#{item.id}</span>
+                                                        <span className="text-sm font-bold text-zinc-900 dark:text-white">{item.title}</span>
+                                                        <span className={`px-2 py-0.5 text-[9px] font-black tracking-wider uppercase rounded-full ${item.active ? 'bg-[#34C759]/10 text-[#34C759]' : 'bg-[#FF3B30]/10 text-[#FF3B30]'}`}>
+                                                            {item.active ? 'Active' : 'Inactive'}
+                                                        </span>
+                                                    </div>
+                                                    <p className="text-xs text-zinc-400 line-clamp-1 mt-0.5 font-medium">{item.description}</p>
+                                                </div>
+                                                <button 
+                                                    onClick={() => handleDELETE(item.id)}
+                                                    className="p-1.5 text-iosRed hover:bg-iosRed/10 rounded-full transition"
+                                                    title="Send DELETE Request"
+                                                >
+                                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                                                </button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Interactive Browsable API Raw Preview Panel */}
+                        <div className="flex flex-col h-full space-y-4">
+                            <div className="bg-zinc-900 border border-zinc-800 squircle-md overflow-hidden shadow-xl flex-1 flex flex-col">
+                                {/* Header representation */}
+                                <div className="p-4 bg-zinc-850 border-b border-zinc-800 flex items-center justify-between">
+                                    <div className="flex items-center space-x-2">
+                                        <span className="w-3 h-3 rounded-full bg-iosRed inline-block opacity-80"></span>
+                                        <span className="w-3 h-3 rounded-full bg-amber-500 inline-block opacity-80"></span>
+                                        <span className="w-3 h-3 rounded-full bg-iosGreen inline-block opacity-80"></span>
+                                        <span className="text-[11px] font-mono text-zinc-400 pl-2">http://127.0.0.1:8000/api/movies/</span>
+                                    </div>
+                                    <button 
+                                        onClick={handleGET}
+                                        className="px-3 py-1 text-[10px] font-bold bg-[#34C759]/10 text-[#34C759] border border-[#34C759]/20 rounded-md hover:bg-iosGreen hover:text-white transition uppercase"
+                                    >
+                                        GET
+                                    </button>
+                                </div>
+
+                                {/* Status indicators */}
+                                <div className="p-4 bg-zinc-950 border-b border-zinc-900 font-mono text-xs text-zinc-300">
+                                    <div className="flex space-x-2">
+                                        <span className="text-zinc-500 font-bold">HTTP METHOD:</span>
+                                        <span className="text-iosBlue font-extrabold">{method}</span>
+                                    </div>
+                                    <div className="flex space-x-2 mt-1">
+                                        <span className="text-zinc-500 font-bold">HTTP STATUS:</span>
+                                        <span className={statusCode.includes('200') || statusCode.includes('201') || statusCode.includes('204') ? 'text-iosGreen font-bold' : 'text-iosRed font-bold'}>{statusCode}</span>
+                                    </div>
+                                    <div className="flex space-x-2 mt-1">
+                                        <span className="text-zinc-500 font-bold">CONTENT-TYPE:</span>
+                                        <span>application/json</span>
+                                    </div>
+                                </div>
+
+                                {/* Code preview workspace */}
+                                <div className="p-5 bg-zinc-950 font-mono text-xs text-emerald-400 overflow-y-auto flex-1 min-h-[300px] leading-relaxed">
+                                    {responseBody ? (
+                                        <pre className="whitespace-pre-wrap">{responseBody}</pre>
+                                    ) : (
+                                        <p className="text-zinc-500 italic">No content returned.</p>
+                                    )}
+                                </div>
+
+                                <div className="p-3 bg-zinc-900 border-t border-zinc-800 text-[11px] text-zinc-400 flex items-center space-x-2">
+                                    <Icons.Info />
+                                    <span>{logMsg}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function QuizTab() {
+            const questions = [
+                {
+                    q: "What is the primary role of serializers within the Django REST Framework?",
+                    options: [
+                        "To interact directly with databases to write queries",
+                        "To serialize and validate raw data payloads, converting them between DB objects and JSON arrays",
+                        "To manage standard URL configurations and router redirects",
+                        "To serve pre-built HTML layout templates to browser views"
+                    ],
+                    correct: 1,
+                    explain: "Serializers handle serialization (DB model instance -> JSON) and deserialization (JSON -> DB model representation with validation checks)."
+                },
+                {
+                    q: "In Django REST Framework's validation sequence, which validation layer executes last?",
+                    options: [
+                        "Model field-level validation rules declared in standard models.py",
+                        "Field-level validation hooks such as 'validate_<fieldname>' methods",
+                        "Compound object-level validation hooks inside the central 'validate()' method",
+                        "Django standard middleware security rules inside settings"
+                    ],
+                    correct: 2,
+                    explain: "Object-level validate() routines execute last to allow developers to perform multi-field validation across the whole finalized dataset."
+                },
+                {
+                    q: "When utilizing SimpleJWT stateless token architectures, what is the default lifetime parameters?",
+                    options: [
+                        "Access Token lasts 5 minutes, Refresh Token lasts 24 hours",
+                        "Access Token lasts 24 hours, Refresh Token lasts 5 minutes",
+                        "Access and Refresh Tokens both carry unlimited global validity",
+                        "Stateless JSON tokens invalidate upon client logouts instantly"
+                    ],
+                    correct: 0,
+                    explain: "SimpleJWT defaults enforce short 5-minute access loops for heightened stateless security, paired with 24-hour long-term refresh windows."
+                },
+                {
+                    q: "Which base class must also be inherited when constructing custom views utilizing Mixins?",
+                    options: [
+                        "models.Model",
+                        "generics.GenericAPIView",
+                        "viewsets.ViewSet",
+                        "rest_framework.decorators.api_view"
+                    ],
+                    correct: 1,
+                    explain: "Mixins provide pure action handlers (such as list, create, retrieve) but require GenericAPIView to carry baseline attributes like queryset and serializer_class."
+                },
+                {
+                    q: "Which router class generates a standard, interactive API index root page automatically?",
+                    options: [
+                        "SimpleRouter",
+                        "BaseRouter",
+                        "DefaultRouter",
+                        "URLPatternRouter"
+                    ],
+                    correct: 2,
+                    explain: "DefaultRouter is a subclass of SimpleRouter that automatically exposes a useful, hyperlinked API Root view page."
+                },
+                {
+                    q: "What does serializers.SerializerMethodField() yield?",
+                    options: [
+                        "A database writing endpoint mapping automatically to standard views",
+                        "A read-only parameter that gathers value by calling a local method on the serializer class",
+                        "A writable integer representation checking primary model IDs",
+                        "A field checking if request validation checks out secure"
+                    ],
+                    correct: 1,
+                    explain: "SerializerMethodField is a read-only field that evaluates a class method. It looks up 'get_<field_name>' automatically by default."
+                },
+                {
+                    q: "What is the primary architectural prerequisite when planning CursorPagination?",
+                    options: [
+                        "The database field used for ordering must have a reliable, unique, and sequential sorting standard",
+                        "No specific ordering standards are required since cursor handles database indexing dynamically",
+                        "The dataset must possess nested field serializer associations",
+                        "Throttling rates inside settings.py must align explicitly to page volumes"
+                    ],
+                    correct: 0,
+                    explain: "Cursor pagination requires a strict, immutable ordering mechanism. It utilizes this marker (e.g. created_at timestamps) to ensure high-performance slicing without missing records on real-time feeds."
+                },
+                {
+                    q: "How does one override global authentication on a specific APIView?",
+                    options: [
+                        "By altering parameters directly within settings.py file",
+                        "By listing alternative authentication configurations inside permission_classes arrays",
+                        "By defining an authentication_classes attribute array inside the targeted Class-Based View",
+                        "By deleting session middleware inside django configurations"
+                    ],
+                    correct: 2,
+                    explain: "Defining 'authentication_classes = [...]' locally on a view class overrides any globally specified authentication defaults in settings."
+                }
+            ];
+
+            const [curIdx, setCurIdx] = useState(0);
+            const [selectedOpt, setSelectedOpt] = useState(null);
+            const [submitted, setSubmitted] = useState(false);
+            const [score, setScore] = useState(0);
+            const [finished, setFinished] = useState(false);
+
+            const handleOptClick = (optIdx) => {
+                if (submitted) return;
+                setSelectedOpt(optIdx);
+            };
+
+            const handleSubmit = () => {
+                if (selectedOpt === null || submitted) return;
+                setSubmitted(true);
+                if (selectedOpt === questions[curIdx].correct) {
+                    setScore(score + 1);
+                }
+            };
+
+            const handleNext = () => {
+                if (curIdx < questions.length - 1) {
+                    setCurIdx(curIdx + 1);
+                    setSelectedOpt(null);
+                    setSubmitted(false);
+                } else {
+                    setFinished(true);
+                }
+            };
+
+            const handleRestart = () => {
+                setCurIdx(0);
+                setSelectedOpt(null);
+                setSubmitted(false);
+                setScore(0);
+                setFinished(false);
+            };
+
+            if (finished) {
+                return (
+                    <div className="glass-ios p-8 squircle-md text-center max-w-xl mx-auto">
+                        <h3 className="text-2xl font-black mb-2 text-zinc-900 dark:text-white">Challenge Complete!</h3>
+                        <p className="text-xs text-zinc-500 mb-6">Let's review your overall understanding of Django REST Framework:</p>
+                        <div className="inline-block bg-iosBlue/10 p-6 rounded-full text-iosBlue font-black text-4xl mb-6">
+                            {score} / {questions.length}
+                        </div>
+                        <p className="text-xs text-zinc-500 leading-relaxed mb-6 max-w-sm mx-auto">
+                            {score === questions.length ? "Excellent score! You have completely mastered Django REST Framework configuration parameters." : "Solid execution. Review comparative code blocks to strengthen validation mechanisms."}
+                        </p>
+                        <button 
+                            onClick={handleRestart}
+                            className="bg-iosBlue hover:bg-iosBlue/90 text-white font-bold py-2.5 px-6 rounded-xl text-xs tracking-wider uppercase transition shadow-md"
+                        >
+                            Restart Quiz
+                        </button>
+                    </div>
+                );
+            }
+
+            const currentQuestion = questions[curIdx];
+
+            return (
+                <div className="glass-ios p-6 md:p-8 squircle-md max-w-2xl mx-auto">
+                    <div className="flex justify-between items-center mb-6 border-b border-zinc-200/40 dark:border-zinc-800/40 pb-3">
+                        <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest">Question {curIdx + 1} of {questions.length}</span>
+                        <span className="text-xs font-mono font-bold text-iosBlue">Score: {score}</span>
+                    </div>
+
+                    <h3 className="text-sm md:text-base font-bold mb-6 text-zinc-900 dark:text-white leading-relaxed">{currentQuestion.q}</h3>
+
+                    <div className="space-y-3 mb-6">
+                        {currentQuestion.options.map((opt, oIdx) => {
+                            let optStyle = "border-zinc-200 dark:border-zinc-850 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100/40 dark:hover:bg-zinc-900/30";
+                            
+                            if (selectedOpt === oIdx && !submitted) {
+                                optStyle = "border-iosBlue bg-iosBlue/5 text-iosBlue font-bold";
+                            } else if (submitted) {
+                                if (oIdx === currentQuestion.correct) {
+                                    optStyle = "border-iosGreen bg-iosGreen/10 text-iosGreen font-bold";
+                                } else if (selectedOpt === oIdx) {
+                                    optStyle = "border-iosRed bg-iosRed/10 text-iosRed";
+                                }
+                            }
+
+                            return (
+                                <button
+                                    key={oIdx}
+                                    onClick={() => handleOptClick(oIdx)}
+                                    disabled={submitted}
+                                    className={`w-full text-left p-4 rounded-xl border text-xs transition flex items-center justify-between ${optStyle}`}
+                                >
+                                    <span>{opt}</span>
+                                    {submitted && oIdx === currentQuestion.correct && (
+                                        <span className="w-5 h-5 rounded-full bg-iosGreen flex items-center justify-center shrink-0">
+                                            <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" /></svg>
+                                        </span>
+                                    )}
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    {submitted && (
+                        <div className="bg-zinc-100/50 dark:bg-zinc-900/40 p-4 rounded-xl border border-zinc-200/40 dark:border-zinc-800/40 text-[11px] mb-6 text-zinc-500 leading-relaxed flex items-start space-x-2">
+                            <span className="mt-0.5"><Icons.Info /></span>
+                            <div>
+                                <span className="font-extrabold text-zinc-850 dark:text-zinc-200 block mb-0.5">Explanation Breakdown:</span>
+                                <span>{currentQuestion.explain}</span>
+                            </div>
+                        </div>
+                    )}
+
+                    <div className="flex justify-end">
+                        {!submitted ? (
+                            <button
+                                onClick={handleSubmit}
+                                disabled={selectedOpt === null}
+                                className={`font-bold py-2.5 px-6 rounded-xl text-xs tracking-wider uppercase transition shadow-md ${
+                                    selectedOpt === null 
+                                        ? 'bg-zinc-200 dark:bg-zinc-800 text-zinc-400 cursor-not-allowed shadow-none' 
+                                        : 'bg-iosBlue hover:bg-iosBlue/90 text-white'
+                                }`}
+                            >
+                                Submit Answer
+                            </button>
+                        ) : (
+                            <button
+                                onClick={handleNext}
+                                className="bg-zinc-900 dark:bg-iosBlue hover:opacity-90 text-white font-bold py-2.5 px-6 rounded-xl text-xs tracking-wider uppercase transition shadow-md"
+                            >
+                                {curIdx === questions.length - 1 ? 'Finish Quiz' : 'Next Question'}
+                            </button>
+                        )}
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
